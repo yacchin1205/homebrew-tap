@@ -27,12 +27,12 @@ TEMPLATE = '''cask "isotty" do
   binary "isotty_#{{version}}_darwin_#{{arch}}", target: "isotty"
 
   # The release binaries are not signed, and macOS refuses to run one that
-  # carries the quarantine brew may set on a download. A download brew did
-  # not quarantine has none to remove, hence must_succeed: false.
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-d", "com.apple.quarantine", "#{{staged_path}}/isotty_#{{version}}_darwin_#{{arch}}"],
-                   must_succeed: false
+  # carries the quarantine brew may set on a download. xattr -c clears the
+  # attributes and, unlike -d, succeeds on a file that has none.
+  postflight_steps do
+    on_macos do
+      run "/usr/bin/xattr", args: ["-cr", "{{{{staged_path}}}}"]
+    end
   end
 
   caveats <<~EOS
