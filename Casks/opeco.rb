@@ -1,9 +1,9 @@
 cask "opeco" do
   arch arm: "arm64", intel: "amd64"
 
-  version "2026.12.0"
-  sha256 arm:   "25fcc87181fbd17838a11dfd3094433722713dbed3a41d79bf4aa19af6fa3cf0",
-         intel: "5d9a09a4c8c606b86f3b532f68bc82fa79b85651bace57f13ff6bc15588cbcbe"
+  version "2026.12.1"
+  sha256 arm:   "cb28bef9aa6451a08709f622da55b797a757efa130b9b8d99046bca45aee3627",
+         intel: "17717290af1b460d9bee7bd03afd06f58eb4f8d9a3caa2c4814bc04cdfa51353"
 
   url "https://github.com/yacchin1205/opeco-link/releases/download/v#{version}/opeco_#{version}_darwin_#{arch}.tar.gz"
   name "opeco"
