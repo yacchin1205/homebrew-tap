@@ -1,46 +1,50 @@
 #!/usr/bin/env python3
-"""Write Casks/isotty.rb for isotty's latest release on GitHub.
+"""Write each cask in Casks/ for its project's latest release on GitHub.
 
-The release's checksums.txt gives the sha256 of each Mac binary. Run by the
-update workflow; it needs no credential, as the release is public.
+The release's checksums.txt gives the sha256 of each Mac download. Run by
+the update workflow; it needs no credential, as the releases are public.
+Prints the casks it changed, with their versions, for the commit message.
 """
 import json
 import pathlib
 import sys
 import urllib.request
 
-REPO = 'yacchin1205/isotty'
-CASK = pathlib.Path(__file__).resolve().parent.parent / 'Casks' / 'isotty.rb'
+CASKS = pathlib.Path(__file__).resolve().parent.parent / 'Casks'
 
-TEMPLATE = '''cask "isotty" do
-  arch arm: "arm64", intel: "amd64"
-
-  version "{version}"
-  sha256 arm:   "{arm64}",
-         intel: "{amd64}"
-
-  url "https://github.com/{repo}/releases/download/v#{{version}}/isotty_#{{version}}_darwin_#{{arch}}"
-  name "isotty"
-  desc "Keep risky tasks and coding agents in a disposable isolated environment"
-  homepage "https://github.com/{repo}"
-
-  binary "isotty_#{{version}}_darwin_#{{arch}}", target: "isotty"
-
-  # The release binaries are not signed, and macOS refuses to run one that
+QUARANTINE = '''  # The release binaries are not signed, and macOS refuses to run one that
   # carries the quarantine brew may set on a download. xattr -c clears the
   # attributes and, unlike -d, succeeds on a file that has none.
   postflight_steps do
     on_macos do
-      run "/usr/bin/xattr", args: ["-cr", "{{{{staged_path}}}}"]
+      run "/usr/bin/xattr", args: ["-cr", "{{staged_path}}"]
     end
   end
+'''
 
+PROJECTS = {
+    'isotty': {
+        'repo': 'yacchin1205/isotty',
+        'asset': 'isotty_{version}_darwin_{arch}',
+        'url': 'isotty_#{version}_darwin_#{arch}',
+        'binary': '"isotty_#{version}_darwin_#{arch}", target: "isotty"',
+        'desc': 'Keep risky tasks and coding agents in a disposable isolated environment',
+        'caveats': '''
   caveats <<~EOS
     A daemon started by an older isotty is replaced at the next `isotty up`
     in a project, or at once with `isotty daemon restart`.
   EOS
-end
-'''
+''',
+    },
+    'opeco': {
+        'repo': 'yacchin1205/opeco-link',
+        'asset': 'opeco_{version}_darwin_{arch}.tar.gz',
+        'url': 'opeco_#{version}_darwin_#{arch}.tar.gz',
+        'binary': '"opeco"',
+        'desc': 'Follow and answer an agent or CLI session from your devices, end-to-end encrypted',
+        'caveats': '',
+    },
+}
 
 
 def get(url):
@@ -49,23 +53,49 @@ def get(url):
         return resp.read()
 
 
-def main():
-    release = json.loads(get(f'https://api.github.com/repos/{REPO}/releases/latest'))
+def cask(name, project):
+    repo = project['repo']
+    release = json.loads(get(f'https://api.github.com/repos/{repo}/releases/latest'))
     version = release['tag_name'].removeprefix('v')
-    checksums = get(f'https://github.com/{REPO}/releases/download/v{version}/checksums.txt').decode()
     sums = {}
-    for line in checksums.splitlines():
-        digest, _, name = line.partition('  ')
-        sums[name.strip()] = digest
+    for line in get(f'https://github.com/{repo}/releases/download/v{version}/checksums.txt').decode().splitlines():
+        digest, _, asset = line.partition('  ')
+        sums[asset.strip()] = digest
     found = {}
     for arch in ('arm64', 'amd64'):
-        name = f'isotty_{version}_darwin_{arch}'
-        if name not in sums:
-            sys.exit(f'{name} is not in the checksums of v{version}')
-        found[arch] = sums[name]
-    CASK.parent.mkdir(exist_ok=True)
-    CASK.write_text(TEMPLATE.format(version=version, repo=REPO, **found))
-    print(f'isotty {version}')
+        asset = project['asset'].format(version=version, arch=arch)
+        if asset not in sums:
+            sys.exit(f'{asset} is not in the checksums of {repo} v{version}')
+        found[arch] = sums[asset]
+    text = f'''cask "{name}" do
+  arch arm: "arm64", intel: "amd64"
+
+  version "{version}"
+  sha256 arm:   "{found['arm64']}",
+         intel: "{found['amd64']}"
+
+  url "https://github.com/{repo}/releases/download/v#{{version}}/{project['url']}"
+  name "{name}"
+  desc "{project['desc']}"
+  homepage "https://github.com/{repo}"
+
+  binary {project['binary']}
+
+{QUARANTINE}{project['caveats']}end
+'''
+    return version, text
+
+
+def main():
+    CASKS.mkdir(exist_ok=True)
+    changed = []
+    for name, project in PROJECTS.items():
+        version, text = cask(name, project)
+        path = CASKS / f'{name}.rb'
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
+            changed.append(f'{name} {version}')
+    print(', '.join(changed))
 
 
 if __name__ == '__main__':
