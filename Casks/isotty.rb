@@ -1,9 +1,9 @@
 cask "isotty" do
   arch arm: "arm64", intel: "amd64"
 
-  version "2026.12.10"
-  sha256 arm:   "bf74107e75fda6632702bb8b049465bbb48b360a16068a85047e0de12e17d1bb",
-         intel: "776b93086fac83c9fe8c97741425f1028a29fc583ebbe2eb574e0f74b4038ada"
+  version "2026.12.11"
+  sha256 arm:   "f4d81355d567528bd22c5f94ad6f5c71d038700c67205c707ab515b35b05dec9",
+         intel: "33efe4e776eed67d11abdceb0932acd528e8217c48ac2ed859e3e35ec86bdede"
 
   url "https://github.com/yacchin1205/isotty/releases/download/v#{version}/isotty_#{version}_darwin_#{arch}"
   name "isotty"
