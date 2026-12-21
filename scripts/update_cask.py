@@ -2,10 +2,11 @@
 """Write each cask in Casks/ for its project's latest release on GitHub.
 
 The release's checksums.txt gives the sha256 of each Mac download. Run by
-the update workflow; it needs no credential, as the releases are public.
+the update workflow, with the workflow's token in GITHUB_TOKEN.
 Prints the casks it changed, with their versions, for the commit message.
 """
 import json
+import os
 import pathlib
 import sys
 import urllib.request
@@ -47,15 +48,15 @@ PROJECTS = {
 }
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'homebrew-tap-update'})
+def get(url, **headers):
+    req = urllib.request.Request(url, headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'homebrew-tap-update', **headers})
     with urllib.request.urlopen(req, timeout=60) as resp:
         return resp.read()
 
 
 def cask(name, project):
     repo = project['repo']
-    release = json.loads(get(f'https://api.github.com/repos/{repo}/releases/latest'))
+    release = json.loads(get(f'https://api.github.com/repos/{repo}/releases/latest', Authorization='Bearer ' + os.environ['GITHUB_TOKEN']))
     version = release['tag_name'].removeprefix('v')
     sums = {}
     for line in get(f'https://github.com/{repo}/releases/download/v{version}/checksums.txt').decode().splitlines():
